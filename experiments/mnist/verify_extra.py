@@ -1,0 +1,23 @@
+from study import *
+o=pd.read_csv('original.csv')
+assert len(o)==24*5*3*9
+d=o.assign(valid=o.status=='ok').groupby(['lam','n']).agg(valid=('valid','sum'),nfold=('valid','size'),mean=('forecast','mean'),d=('d','mean')).reset_index()
+print(d.to_string(index=False))
+d.to_csv('original_status.csv',index=False)
+t=pd.read_csv('observed.csv')
+orig=o.groupby(['rep','lam','n']).forecast.agg(['count','mean']).reset_index().query('count==5').merge(t,on=['rep','lam','n'])
+print(orig.groupby('lam').size())
+if len(orig):
+    orig['err']=abs(orig['mean']-orig.risk)
+    print(orig.groupby('lam').err.mean())
+    orig.to_csv('direct_valid.csv',index=False)
+v=pd.read_csv('controlled.csv')
+assert len(v)==960 and np.isfinite(v).all().all()
+assert not v.duplicated(['lam','rep','n']).any()
+cs=v.groupby(['lam','n']).agg(forecast=('forecast','mean'),p10=('forecast',lambda x:x.quantile(.1)),p90=('forecast',lambda x:x.quantile(.9)),measured=('risk','mean'),plugin=('plugin','mean'),trainerr=('trainerr','mean'),testerr=('testerr','mean')).reset_index()
+cs.to_csv('controlled_curves.csv',index=False)
+print('controlled test',cs.query('lam<1.e-4').round(4).to_string(index=False))
+print('node deviations',pd.read_csv('quadrature.csv').deviation.abs().max())
+print('mean scaled CV counts and gaps')
+s=pd.read_csv('scaled.csv').merge(pd.read_csv('choices.csv'),on=['rep','n'])
+print(s.groupby('n')[['pred_excess','cv_excess','scaled_excess']].mean().round(5))

@@ -1,0 +1,108 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[left=20mm,right=20mm,top=19mm,bottom=19mm,footskip=25pt]{geometry}
+\usepackage{amsmath,amssymb,xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={MNIST | Predicting logistic risk from a small calibration sample}}
+\definecolor{ink}{RGB}{22,48,74}
+\definecolor{sea}{RGB}{0,100,93}
+\definecolor{faint}{RGB}{70,92,112}
+\makeatletter
+\def\ps@note{\def\@oddhead{}\let\@evenhead\@oddhead
+ \def\@oddfoot{\sffamily\small\color{faint}Risk prediction from a calibration sample\hfill\thepage\quad /\quad 2}\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{note}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\LL}{\mathcal L}
+\newcommand{\JJ}{\mathcal J}
+\newcommand{\D}{\mathcal D_d}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\avg}[1]{\left\langle #1\right\rangle}
+\newcommand{\head}[2]{{\sffamily\small\bfseries\color{sea}#1\par}{\sffamily\LARGE\bfseries\color{ink}#2\par}\smallskip}
+\newcommand{\step}[1]{\par\vspace{5pt}{\sffamily\bfseries\color{sea}#1\par}\nobreak}
+\linespread{1.035}\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\begin{document}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\head{01\quad METHOD}{Predicting logistic risk from a small sample}
+We want to predict the test risk of a classifier trained on $n$ images using only $m$ calibration images. The forecasts in these figures use a new approximation to the population equations. It keeps the class signal and adds Gaussian noise at the target size.
+
+\step{The quantity to predict}
+For labels $y\in\{-1,1\}$ and images $x$, write $\ell(u)=\log(1+e^{-u})-\log 2$. We fit all the target features, without an intercept, and measure risk on separate images.
+\[
+\widehat\theta_n=\arg\min_\theta\left\{\frac1n\sum_{i=1}^n\ell(y_i x_i\T\theta)
+    +\frac\lambda2\|\theta\|^2\right\},\qquad
+ R_n=\E_{x,y}\,\ell(yx\T\widehat\theta_n).
+\]
+A negative risk means improvement over the zero score. To use the covariance form of $\JJ$, one may multiply both $x$ and $y$ by the same independent fair sign. This preserves every margin and gives $C_x=\E[xx\T]$ for the transformed inputs. It preserves $\E[xy]$, which may be nonzero.
+
+\step{How the calibration fit represents the target}
+In $\JJ$ the approximate test margin is $yx\T\mu+\alpha Z$, with $Z\sim\mathcal N(0,1)$ independent of the image and label. Estimating all 784 entries of $\mu$ from 640 images can overfit. We restrict $\mu$ to the leading 64 eigenvectors of the uncentered calibration second moment. Write $B_i$ for the coordinates of $y_i x_i$ in this basis, $w$ for those of $\mu$, and set
+\[
+ U_i=B_i\T w+\alpha Z,\qquad
+ \avg{f(U)}=\frac1m\sum_{i=1}^m\E_Z f(U_i),\qquad
+ e_{\ell}(u;\kappa)=\min_v\left\{\ell(v)+\frac{(u-v)^2}{2\kappa}\right\}.
+\]
+With ridge, the population objective of Eq.~(4) for the margin loss reads
+\[
+\begin{aligned}
+\JJ(\mu,\alpha,\kappa;\beta,\nu)
+&=\frac{\beta^2\kappa}{2}+\E\,e_{\ell}(yx\T\mu+\alpha Z;\kappa)
+   +\frac\lambda2\|\mu\|^2\\
+&\quad-\frac{\nu\alpha^2}{2}
+   -\frac{\beta^2}{2n}\tr\!\left[C_x(\nu C_x+\lambda I)^{-1}\right].
+\end{aligned}
+\]
+Here $\beta,\nu$ are the positive dual parameters. After projection and empirical averaging, minimizing in $\mu$ for fixed $\alpha,\kappa$ gives ridge with a modified loss,
+\[
+ \min_w\left\{\frac1m\sum_{i=1}^m\E_Z\,e_{\ell}(B_i\T w+\alpha Z;\kappa)
+                   +\frac\lambda2\|w\|^2\right\}.
+\]
+Write $g=\partial_u e_{\ell}(\cdot;\kappa)$ and $T_j=\tr[(C_x(C_x+\eta I)^{-1})^j]$ with $\eta=\lambda/\nu$. Differentiating $\JJ$ and using Gaussian integration by parts gives the remaining equations. With calibration averages substituted for expectations, we solve them jointly with the fit.
+\[
+ \nu=\avg{g'(U)},\qquad \kappa=\frac{T_1}{n\nu},\qquad
+ \alpha^2=\frac{T_2}{n\nu^2}\avg{g(U)^2},\qquad
+ \boxed{\widehat R_n=\avg{\ell(U)}.}
+\]
+The factor $1/n$ enters twice. Both the fitted signal and the score variance change with $n$.
+
+\step{Estimating the two traces from all calibration directions}
+Let $e_i$ be the eigenvalues of the calibration second moment. Put $b_i=e_i/(e_i+r)$, $A=\sum_i b_i$ and $H=\sum_i b_i(1-b_i)$. Use a ridge resolvent approximation at the positive root
+\[
+ r=\eta(1-A/m),\qquad
+ \widehat T_1=A,\qquad \widehat T_2=A-\frac{H}{1-H/(m-A)}.
+\]
+The last formula differentiates the first trace estimate using $T_2=T_1+\eta\,dT_1/d\eta$. Restricting the signal and estimating the traces are empirical approximations. Neither is guaranteed to work for an arbitrary population.
+\newpage
+\head{02\quad EXPERIMENTS}{What the forecasts capture}
+\step{Original MNIST images}
+We separate digits 0--4 from 5--9. Each image is rescaled to Euclidean norm 28. A pilot of 14,336 images from the MNIST training set guided the choices of task, ridge strengths, sizes and rank. Those images were excluded from the 24 evaluation splits. Within each split, the 640 calibration images, 12,288 target training images and 32,736 assessment images are disjoint. The target fits use nested training sets. The same image may recur across splits. Shaded bands show the middle 80\% of forecasts across splits.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\hline
+& $n=768$ & $n=1{,}536$ & $n=12{,}288$\\
+\hline
+Measured risk, $\lambda=0.005$ & $-0.135$ & $-0.251$ & $-0.345$\\
+Forecast & $-0.134$ & $-0.253$ & $-0.345$\\[2pt]
+Measured risk, $\lambda=10^{-5}$ & $1.492$ & $2.237$ & $-0.326$\\
+Forecast & $1.533$ & $2.417$ & $-0.329$\\
+\hline
+\end{tabular}
+\end{center}
+At $\lambda=0.005$ the mean absolute gap between the two mean curves is $0.0011$ across 15 sizes. Averaging the absolute errors of individual splits gives $0.0223$. At $10^{-5}$ the corresponding gaps are $0.100$ and $0.216$. The weak-ridge mean curves peak at the same grid point. There, only $0.011\%$ of the training images are misclassified, compared with $23.05\%$ of held-out images. Confident mistakes are particularly costly under logistic loss.
+
+\step{Can the calibration set choose the penalty?}
+For each split we select one of ten penalties by minimizing the forecast, or by five-fold CV on the same 640 images. At $n=12{,}288$ the mean excess risk over the best test-grid value is $0.00805$ for the forecast and $0.04577$ for CV. The forecast wins on all 24 splits. An exploratory rule checked afterwards, rounding $(512/n)\widehat\lambda_{\rm CV}$ to the nearest candidate on the log scale, does better still at $0.00134$. Here 512 is the training size in each fold. Full-sample CV was not evaluated.
+
+\step{A controlled example of double descent}
+For odd versus even digits, we average each image over 16 disjoint $7\times7$ blocks, normalize to length 4, then append 512 independent $\mathcal N(0,0.03^2)$ coordinates. The forecast uses 192 images, all 16 signal coordinates and the known noise law. For $T_j$ we use the empirical signal eigenvalues directly at $\eta$ and add $512[0.03^2/(0.03^2+\eta)]^j$. A four-group jackknife gives $4\widehat R_{192}-3\overline{\widehat R}_{144}$ at each fixed target size, where subscripts here denote calibration counts. With $\lambda=3\times10^{-6}$ the measured trough at 192 precedes a peak at 1,152. The forecast places the peak at 1,280. Only sizes above 192 test extrapolation.
+
+\step{Why the earlier variance correction remains open}
+The earlier approach tries to undo excess score noise $d=\alpha_{\rm cal}^2-\alpha_n^2$ by replacing $g$ with $g-dg''/2$. For $d\ge0$, its slope at $u=-\kappa_n/2$ is at least $1/(4+\kappa_n)$. A smooth convex inverse requires this slope to be below $1/\kappa_{\rm cal}$. Thus $\kappa_{\rm cal}-\kappa_n<4$ is necessary. Our solver passed all 1,080 fold checks at $\lambda=0.1$ and none at either weaker penalty across nine sizes. Numerical failures alone cannot establish nonexistence. The figures test the forward Gaussian approximation on page 1.
+\end{document}

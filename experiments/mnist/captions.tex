@@ -1,0 +1,23 @@
+% Three optional figure environments. Include graphicx in the document preamble.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{MNIST_profiles.pdf}
+\caption{Prediction of logistic risk on MNIST from 640 calibration images.
+For digits 0--4 versus 5--9, a calibration approximation of the population equations tracks the decrease in test risk at $\lambda=0.005$ and locates the overfitting peak at $n=1{,}536$ at $\lambda=10^{-5}$.
+The target classifier uses all 784 pixels. The calibration fit estimates the signal in 64 directions and the score variance from the full calibration spectrum.
+Lines average 24 random splits. Shading gives the 10th to 90th percentiles of the forecasts. The loss at zero is subtracted.}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{MNIST_noise_features.pdf}
+\caption{Sample-wise double descent in a controlled MNIST experiment.
+We classify odd versus even digits using 16 image block averages and 512 independent Gaussian noise features. The forecast uses 192 calibration images and the known noise variance. At $\lambda=3\times 10^{-6}$, the mean measured risk peaks at $n=1{,}152$ and the forecast at $n=1{,}280$. Only sizes to the right of the vertical line test extrapolation. Shading gives the middle 80\% of the forecasts over 24 splits.}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{MNIST_penalty_choice.pdf}
+\caption{Selecting a ridge penalty for the original-pixel MNIST classifier.
+Each rule uses the same 640 calibration images. Five-fold cross-validation (CV) trains on 512 images per fold. An additional exploratory baseline multiplies the CV penalty by $512/n$ and rounds to the nearest grid point on the log scale. We report the geometric mean penalty and the mean excess test risk relative to the best of ten penalties in each split. The test optimum is shown for reference.}
+\end{figure}
